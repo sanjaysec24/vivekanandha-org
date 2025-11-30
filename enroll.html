@@ -1,0 +1,88 @@
+<section id="enroll" class="page">
+    <div class="container">
+        <h2 class="section-title">Student Enrollment Form</h2>
+
+        <form id="enrollForm" class="form-container">
+
+            <label>Student Name</label>
+            <input type="text" id="studentName" required>
+
+            <label>Parent Name</label>
+            <input type="text" id="parentName" required>
+
+            <label>Phone Number</label>
+            <input type="tel" id="enrollPhone" required>
+
+            <label>Email Address</label>
+            <input type="email" id="enrollEmail">
+
+            <label>Grade / Class</label>
+            <select id="grade" required>
+                <option value="Pre-KG">Pre-KG</option>
+                <option value="LKG">LKG</option>
+                <option value="UKG">UKG</option>
+                <option value="1st Std">1st Std</option>
+                <option value="2nd Std">2nd Std</option>
+                <option value="3rd Std">3rd Std</option>
+                <option value="4th Std">4th Std</option>
+                <option value="5th Std">5th Std</option>
+            </select>
+
+            <label>Address</label>
+            <textarea id="address" required></textarea>
+
+            <button type="submit" class="cta-button">Submit Enrollment</button>
+        </form>
+
+        <p id="enrollStatus" class="status"></p>
+    </div>
+</section>
+
+
+<!-- FIREBASE SCRIPTS (must be before form script) -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+<script>
+// Firebase Config
+const firebaseConfig = {
+    apiKey: "AIzaSyCfVusDCDxtk-Bn_TUyZCv2IgTFJKWEzqo",
+    authDomain: "vivekanandha-school.firebaseapp.com",
+    projectId: "vivekanandha-school",
+    storageBucket: "vivekanandha-school.appspot.com",
+    messagingSenderId: "791790941898",
+    appId: "1:791790941898:web:7bec8d9eecd91c87812633",
+    measurementId: "G-GLQ6Q1ZJMF"
+};
+
+// Initialize Firebase
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+document.getElementById("enrollForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    const status = document.getElementById("enrollStatus");
+
+    try {
+        await db.collection("enrollments").add({
+            studentName: document.getElementById("studentName").value,
+            parentName: document.getElementById("parentName").value,
+            phone: document.getElementById("enrollPhone").value,
+            email: document.getElementById("enrollEmail").value,
+            grade: document.getElementById("grade").value,
+            address: document.getElementById("address").value,
+            created: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        status.style.color = "#22c55e";
+        status.innerHTML = "✔ Enrollment submitted successfully!";
+        document.getElementById("enrollForm").reset();
+
+    } catch (err) {
+        status.style.color = "red";
+        status.innerHTML = "❌ Failed to submit!";
+        console.error("Firestore Error:", err);
+    }
+});
+</script>

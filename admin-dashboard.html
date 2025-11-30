@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard</title>
+
+<style>
+body {
+    font-family: Poppins, sans-serif;
+    background: linear-gradient(135deg,#0f0f1a,#191932);
+    color: white;
+    padding: 20px;
+}
+.dashboard-container {
+    max-width: 900px;
+    margin: auto;
+    background: rgba(255,255,255,0.05);
+    padding: 25px;
+    border-radius: 15px;
+    backdrop-filter: blur(20px);
+}
+h1 { text-align: center; margin-bottom: 20px; }
+.message-card {
+    background: rgba(255,255,255,0.1);
+    padding: 15px;
+    border-radius: 10px;
+    margin: 12px 0;
+}
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 10px;
+}
+.delete-btn { background: #ff3b5f; color: white; }
+.logout-btn { background: #4361ee; color: white; }
+.upload-btn { background: #22c55e; color: white; }
+
+.status { margin-top: 10px; font-weight: 600; }
+select {
+    padding: 8px;
+    border-radius: 6px;
+    margin-top: 10px;
+    background: #222;
+    color: white;
+}
+
+#adminGallery, #adminPosters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.admin-img-box, .admin-poster-box {
+    width: 180px;
+    padding: 10px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 12px;
+    text-align: center;
+}
+
+.admin-img-box img, .admin-poster-box img {
+    width: 100%;
+    height: 120px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+</style>
+</head>
+
+<body>
+
+<div class="dashboard-container">
+    <h1>Admin Dashboard</h1>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+
+    <h2>Enrollment Requests</h2>
+    <div id="adminEnrollments"></div>
+
+    <h2>Messages</h2>
+    <div id="messages"></div>
+
+    <hr style="margin:30px 0;">
+
+    <h2>Upload Gallery Images</h2>
+    <label>Select Category:</label>
+    <select id="imageCategory">
+        <option value="classrooms">Classrooms</option>
+        <option value="activities">Activities</option>
+        <option value="events">Events</option>
+        <option value="sports">Sports</option>
+    </select>
+
+    <input type="file" id="imageUpload" multiple accept="image/*">
+    <button class="upload-btn" onclick="uploadImages()">Upload</button>
+    <p id="uploadStatus" class="status"></p>
+
+    <h2>Gallery</h2>
+    <div id="adminGallery"></div>
+
+    <hr style="margin:30px 0;">
+
+    <h2>Upload Info Posters</h2>
+    <input type="file" id="posterUpload" accept="image/*">
+    <button class="upload-btn" onclick="uploadPoster()">Upload Poster</button>
+    <p id="posterStatus" class="status"></p>
+
+    <h2>Posters</h2>
+    <div id="adminPosters"></div>
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+
+<script>
+// Firebase Config
+const firebaseConfig = {
+    apiKey: "AIzaSyCfVusDCDxtk-Bn_TUyZCv2IgTFJKWEzqo",
+    authDomain: "vivekanandha-school.firebaseapp.com",
+    projectId: "vivekanandha-school",
+    storageBucket: "vivekanandha-school.appspot.com",
+    messagingSenderId: "791790941898",
+    appId: "1:791790941898:web:7bec8d9eecd91c87812633",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+// Login protection
+auth.onAuthStateChanged(user => {
+    if (!user) window.location.href = "admin-login.html";
+});
+
+// ================== LOAD MESSAGES ==================
+// Load Messages from Firestore
+db.collection("messages").orderBy("created", "desc").onSnapshot(snapshot => {
+    const box = document.getElementById("messages");
+    box.innerHTML = "";
+
+    snapshot.forEach(doc => {
+        const m = doc.data();
+
+        box.innerHTML += `
+            <div class="message-card">
+                <p><strong>Name:</strong> ${m.name || "No name"}</p>
+                <p><strong>Email:</strong> ${m.email || "No email"}</p>
+                <p><strong>Phone:</strong> ${m.phone || "No phone"}</p>
+                <p><strong>Message:</strong> ${m.message || "No message"}</p>
+                <button class="delete-btn" onclick="deleteMsg('${doc.id}')">Delete</button>
+            </div>
+        `;
+    });
+});
+
+
+function deleteMsg(id) {
+    db.collection("messages").doc(id).delete();
+}
+
+// =============== POSTER UPLOAD ==================
+async function uploadPoster() {
+    const file = document.getElementById("posterUpload").files[0];
+    const status = document.getElementById("posterStatus");
+    if (!file) return alert("Select a poster!");
+
+    status.innerText = "Uploading...";
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("upload_preset", "posters_upload");
+
+    const r = await fetch("https://api.cloudinary.com/v1_1/dgvfzjbbc/image/upload",{method:"POST",body:fd});
+    const res = await r.json();
+
+    await db.collection("posters").add({
+        imageUrl: res.secure_url,
+        public_id: res.public_id,
+        created: new Date()
+    });
+
+    status.innerText = "Uploaded!";
+}
+
+// =============== GALLERY UPLOAD ==================
+async function uploadImages() {
+    const files = document.getElementById("imageUpload").files;
+    const category = document.getElementById("imageCategory").value;
+    const status = document.getElementById("uploadStatus");
+
+    if (!files.length) return alert("Select images!");
+
+    status.innerText = "Uploading...";
+
+    for (const file of files) {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("upload_preset", "school_gallery");
+
+        const r = await fetch("https://api.cloudinary.com/v1_1/dgvfzjbbc/image/upload",{
+            method:"POST", body:fd
+        });
+        const res = await r.json();
+
+        await db.collection("gallery").add({
+            imageUrl: res.secure_url,
+            public_id: res.public_id,
+            category,
+            created: new Date()
+        });
+    }
+
+    status.innerText = "Upload Complete!";
+}
+
+// ================= GALLERY LIST =================
+db.collection("gallery").orderBy("created","desc").onSnapshot(snapshot => {
+    const g = document.getElementById("adminGallery");
+    g.innerHTML = "";
+    snapshot.forEach(doc => {
+        const d = doc.data();
+        g.innerHTML += `
+        <div class="admin-img-box">
+            <img src="${d.imageUrl}">
+            <p>${d.category}</p>
+            <button class="delete-btn" onclick="deleteImage('${doc.id}')">Delete</button>
+        </div>`;
+    });
+});
+
+// ================= POSTERS LIST =================
+db.collection("posters").orderBy("created","desc").onSnapshot(snapshot => {
+    const p = document.getElementById("adminPosters");
+    p.innerHTML = "";
+    snapshot.forEach(doc => {
+        const d = doc.data();
+        p.innerHTML += `
+        <div class="admin-poster-box">
+            <img src="${d.imageUrl}">
+            <button class="delete-btn" onclick="deletePoster('${doc.id}')">Delete</button>
+        </div>`;
+    });
+});
+
+function deleteImage(id) { db.collection("gallery").doc(id).delete(); }
+function deletePoster(id) { db.collection("posters").doc(id).delete(); }
+
+// Load Enrollment Data in Admin Dashboard
+db.collection("enrollments").orderBy("created","desc").onSnapshot(snapshot => {
+    const box = document.getElementById("adminEnrollments");
+    box.innerHTML = "";
+
+    snapshot.forEach(doc => {
+        const d = doc.data();
+        const date = d.created ? d.created.toDate().toLocaleString() : "N/A";
+
+        box.innerHTML += `
+        <div class="message-card">
+            <p><strong>Student:</strong> ${d.studentName}</p>
+            <p><strong>Parent:</strong> ${d.parentName}</p>
+            <p><strong>Phone:</strong> ${d.phone}</p>
+            <p><strong>Email:</strong> ${d.email}</p>
+            <p><strong>Grade:</strong> ${d.grade}</p>
+            <p><strong>Address:</strong> ${d.address}</p>
+            <p><strong>Date:</strong> ${date}</p>
+
+            <button class="delete-btn" onclick="deleteEnrollment('${doc.id}')">Delete</button>
+        </div>`;
+    });
+});
+
+// Logout
+function logout() { auth.signOut().then(() => window.location.href = "admin-login.html"); }
+</script>
+
+</body>
+</html>
